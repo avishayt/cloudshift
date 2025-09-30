@@ -1,0 +1,242 @@
+# CloudShift Helm Chart Values
+
+# Global settings
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+
+# CloudShift API Service
+cloudshift-api:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    registry: localhost:5000
+    repository: cloudshift-api
+    tag: "dev"
+    pullPolicy: IfNotPresent
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+    annotations: {}
+
+  # Ingress configuration
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: cloudshift.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+
+  # Resource limits and requests
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+  # Auto-scaling configuration
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 80
+
+  # Pod configuration
+  podAnnotations: {}
+  podSecurityContext:
+    fsGroup: 65534
+    runAsNonRoot: true
+    runAsUser: 65534
+
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 65534
+
+  # Node selection
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+  # Health checks
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: http
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  # Environment variables
+  env:
+    - name: LOG_LEVEL
+      value: "info"
+    - name: SERVER_HOST
+      value: "0.0.0.0"
+    - name: SERVER_PORT
+      value: "8080"
+
+  # Config map and secrets
+  configMap:
+    create: true
+    data: {}
+
+  secret:
+    create: true
+    data: {}
+
+# PostgreSQL configuration (Bitnami chart)
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: "changeme"
+    username: "postgres"
+    password: "changeme"
+    database: "cloudshift"
+
+  architecture: standalone
+
+  primary:
+    persistence:
+      enabled: true
+      size: 8Gi
+      storageClass: ""
+
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 128Mi
+
+    securityContext:
+      enabled: true
+      fsGroup: 1001
+      runAsUser: 1001
+
+  metrics:
+    enabled: false
+
+  networkPolicy:
+    enabled: false
+    allowExternal: false
+    ingressRules:
+      primaryAccessOnlyFrom:
+        enabled: true
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: cloudshift-api
+
+# Keycloak configuration (Bitnami chart)
+keycloak:
+  enabled: true
+
+  auth:
+    adminUser: admin
+    adminPassword: "changeme"
+
+  # Use PostgreSQL for Keycloak
+  postgresql:
+    enabled: true
+    auth:
+      postgresPassword: "changeme"
+      username: "keycloak"
+      password: "changeme"
+      database: "keycloak"
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    http:
+      port: 8080
+
+  # Resource configuration
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+
+  # Health checks
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 120
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  # Security context
+  containerSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1001
+
+  # Network policy
+  networkPolicy:
+    enabled: false
+    allowExternal: false
+    ingressRules:
+      accessOnlyFrom:
+        enabled: true
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: cloudshift-api
+
+# Network Policies
+networkPolicy:
+  enabled: false
+
+# Service Monitor for Prometheus (if available)
+serviceMonitor:
+  enabled: false
+  namespace: ""
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Service Account
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""

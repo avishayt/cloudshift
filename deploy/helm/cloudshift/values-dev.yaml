@@ -1,0 +1,79 @@
+# Development environment values
+
+# CloudShift API - Development Configuration
+cloudshift-api:
+  replicaCount: 1
+
+  image:
+    tag: "dev"
+    pullPolicy: Always
+
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+
+  # Enable debug logging
+  env:
+    - name: LOG_LEVEL
+      value: "debug"
+    - name: SERVER_HOST
+      value: "0.0.0.0"
+    - name: SERVER_PORT
+      value: "8080"
+
+  # Ingress for development
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/rewrite-target: /
+    hosts:
+      - host: cloudshift-dev.local
+        paths:
+          - path: /
+            pathType: Prefix
+
+# PostgreSQL - Development Configuration
+postgresql:
+  auth:
+    postgresPassword: "dev-password"
+    password: "dev-password"
+
+  primary:
+    persistence:
+      enabled: true
+      size: 1Gi
+
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
+
+# Keycloak - Development Configuration
+keycloak:
+  auth:
+    adminPassword: "dev-password"
+
+  postgresql:
+    auth:
+      postgresPassword: "dev-password"
+      password: "dev-password"
+
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+
+# Disable pod disruption budget for dev
+podDisruptionBudget:
+  enabled: false

@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cloudshift.fullname" . }}-api
+  labels:
+    {{- include "cloudshift.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  {{- if not (index .Values "cloudshift-api").autoscaling.enabled }}
+  replicas: {{ (index .Values "cloudshift-api").replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "cloudshift.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with (index .Values "cloudshift-api").podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "cloudshift.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "cloudshift.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml (index .Values "cloudshift-api").podSecurityContext | nindent 8 }}
+      containers:
+        - name: cloudshift-api
+          securityContext:
+            {{- toYaml (index .Values "cloudshift-api").securityContext | nindent 12 }}
+          image: "{{ (index .Values "cloudshift-api").image.registry }}/{{ (index .Values "cloudshift-api").image.repository }}:{{ (index .Values "cloudshift-api").image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ (index .Values "cloudshift-api").image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            {{- toYaml (index .Values "cloudshift-api").livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml (index .Values "cloudshift-api").readinessProbe | nindent 12 }}
+          env:
+            # Database configuration
+            - name: DB_HOST
+              value: {{ include "cloudshift.postgresql.fullname" . }}
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: {{ .Values.postgresql.auth.database }}
+            - name: DB_USER
+              value: {{ .Values.postgresql.auth.username }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cloudshift.postgresql.secretName" . }}
+                  key: {{ include "cloudshift.postgresql.userPasswordKey" . }}
+            - name: DB_SSLMODE
+              value: "disable"
+            # Application configuration
+            {{- range (index .Values "cloudshift-api").env }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml (index .Values "cloudshift-api").resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with (index .Values "cloudshift-api").nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (index .Values "cloudshift-api").affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (index .Values "cloudshift-api").tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

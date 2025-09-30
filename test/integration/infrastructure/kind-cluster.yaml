@@ -1,0 +1,25 @@
+# Kind cluster configuration for CloudShift development
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cloudshift-dev
+
+# Single-node cluster setup for simpler testing
+nodes:
+  # Control plane node
+  - role: control-plane
+    image: kindest/node:v1.28.0
+    extraPortMappings:
+      # CloudShift API
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+      # Keycloak (if needed for external access)
+      - containerPort: 30081
+        hostPort: 8081
+        protocol: TCP
+
+# Networking configuration
+networking:
+  # API server configuration
+  apiServerAddress: "127.0.0.1"
+  apiServerPort: 6443
